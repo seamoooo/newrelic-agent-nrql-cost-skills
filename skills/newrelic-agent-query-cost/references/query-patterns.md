@@ -18,6 +18,23 @@ LIMIT 50
 
 service.nameとlevelが存在するか、実値がERRORかを確認する。50件は調査用の抜粋であり、全エラー件数ではない。時間範囲が7日必要な依頼なら30分へ勝手に短縮しない。LIMITは応答量の制御として説明する。
 
+## 既存ログパーティションでスキャン対象を絞る
+
+対象サービスや環境のログが既存のパーティションにまとまっていれば、`FROM`に必要なパーティションだけを指定し、無関係なログのスキャンを減らす。対象アカウントのLogs画面のパーティション一覧や、利用できる読み取り用のNerdGraphツールで、実名・振り分け条件・保持期間を確認する。[ログパーティションの公式ガイド](https://docs.newrelic.com/docs/logs/ui-data/data-partitions/)・[NerdGraphでのルールの参照](https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-data-partition-rules-tutorial/)
+
+たとえば、対象期間のcheckoutのエラーログが`Log_checkout`にそろっている場合は、次のように件数を集計する。
+
+```sql
+FROM Log_checkout
+SELECT count(*)
+WHERE service.name = 'checkout' AND level = 'ERROR'
+SINCE 30 minutes ago
+```
+
+振り分けは取り込み時に行われる。ルールの適用前に取り込まれたログは取り込み時のパーティションに残り、ルールに該当しないログは既定の`Log`に入る。必要なログが複数にまたがる場合は、`FROM Log, Log_checkout`のように対象を列挙し、サービスやログレベルの条件を保つ。振り分け範囲が不明な場合は、パーティションを省く前に結果への影響を確認する。
+
+効果を測るときは、同じ固定期間と条件で結果の同等性を確認し、検査イベント数と対象クエリに対応する記録CCUをそれぞれ比較する。記録CCUが得られなければ、コスト削減は未測定とする。[計測と結果の比較](measurement.md#比較方法)
+
 ## filter()の書き換え
 
 ```sql
