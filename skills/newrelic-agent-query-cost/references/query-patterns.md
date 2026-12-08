@@ -46,6 +46,18 @@ SINCE 1 hour ago
 
 エラー条件を外側WHEREへ移すと2つめのcount(*)もエラーだけになり、分母が変わる。この形を非効率という理由だけで書き換えない。単独のfiltered countでも、該当なしの0とnullの差やFACETが消える影響を評価する。
 
+すべての集計で同じ条件を繰り返している場合は、その共通部分を外側の`WHERE`にまとめる。たとえば、checkoutアプリの全リクエスト件数とエラー時の平均応答時間を集計する場合は、アプリ条件を外側に置き、エラー条件を平均の`filter()`に残す。
+
+```sql
+FROM Transaction
+SELECT count(*) AS requests,
+       filter(average(duration), WHERE error IS true) AS errorLatencySeconds
+WHERE appName = 'checkout'
+SINCE 1 hour ago
+```
+
+条件に合わない行だけで構成される`FACET`や時系列バケットがある場合は、書き換え前後でグループの有無と0・nullの扱いを照合する。同じ文字列属性への完全一致の列挙は、たとえば`appName = 'checkout' OR appName = 'cart'`を`appName IN ('checkout', 'cart')`にまとめられる。削減効果は対象クエリで計測する。[NRQL公式リファレンス](https://docs.newrelic.com/docs/nrql/nrql-syntax-clauses-functions/)
+
 ## 反復調査の計画を絞る
 
 たとえば同じ対象・期間でtrace種類数と件数を別々に実行しているなら、次のような単一クエリが候補になる。
@@ -64,6 +76,12 @@ SINCE 1 hour ago
 具体的なトレースIDが分かれば、その属性の実名を確認して絞る。全Spanを長期間かつ複数の高カーディナリティ属性でFACETするより、対象サービス・発生時刻から必要範囲を決める。
 
 FACETを上位20にする場合は全対象の一覧ではないと伝える。時系列は必要な検出粒度に合わせる。TIMESERIESを付ければ常に軽くなるとはしない。
+
+## 一致するキーの有無だけを調べるJOIN
+
+`INNER JOIN`の右側がキーごとに1行で、右側の列を集計・表示・追加条件に使わない場合は、`WHERE <左のキー> IN (<右のキー集合を返すサブクエリ>)`を比較候補にする。実際のキーの型、両側の期間、欠損の扱いをそろえ、元のJOINの内側の`LIMIT`と候補のサブクエリや`uniques()`の上限で、対象キーが欠けないことを確認する。
+
+右側に同じキーが複数あれば、JOINで増える左側の行数が件数や平均に影響し得る。右側の一意性を確認し、固定期間で結果を照合してから採用する。[JOINの仕様](https://docs.newrelic.com/docs/nrql/using-nrql/subquery-joins/)・[サブクエリの仕様](https://docs.newrelic.com/docs/nrql/using-nrql/subqueries-in-nrql/)
 
 ## 既存Metric・E2M
 

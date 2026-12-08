@@ -2,7 +2,7 @@
 
 - `scripts/validate.py`：メタデータ、内部リンク、存在する場合は匿名化した数値台帳を検査。
 - `scripts/validate_semantics.py`：合成データ4テストで、集計統合、エラーの分母、FACETの上位選出、欠測を検査。
-- `scripts/validate_agent_semantics.py`：APM固有の合成データ3テスト。TransactionとMetricの母集団、TransactionErrorの重複、Metric観測数を検査。
+- `scripts/validate_agent_semantics.py`：APM向けの合成データ6テスト。TransactionとMetricの母集団、TransactionErrorの重複、Metric観測数に加え、共通フィルタ、文字列の`IN`、JOINのキー重複による件数差を検査。
 
 依存導入と実行コマンドは[README](../README.md#検証)。SQLiteでの意味の検査であり、NRQLエンジンの構文受理・実データの結果・CCUを検証するものではない。Claude Code／Copilot上の動作も未検証。
 
